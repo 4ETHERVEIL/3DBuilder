@@ -21,14 +21,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK + NDK
+      - name: Setup Android SDK tools
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
-          build-tools: 35.0.0
-          ndk-version: 27.2.12479018
-          accept-android-sdk-licenses: true
+          # Paket 'tools' sudah deprecated; pasang manual di langkah berikutnya.
+          packages: ''
           log-accepted-android-sdk-licenses: false
+
+      - name: Install platform, build-tools & NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,12 +44,15 @@ jobs:
 
       - name: Build JNI library (Rust -> .so)
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018"
+          export ANDROID_HOME="$SDK_ROOT"
           ./scripts/build-rust.sh
 
       - name: Build APK (debug, sudah di-sign dengan debug key)
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          export SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           gradle assembleDebug --no-daemon
 
       - name: Upload APK
