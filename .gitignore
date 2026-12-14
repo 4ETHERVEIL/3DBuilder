@@ -6,3 +6,6 @@ build/
 app/build/
 app/src/main/jniLibs/
 rust/target/
+
+# Hasil download artifact CI
+dist/
