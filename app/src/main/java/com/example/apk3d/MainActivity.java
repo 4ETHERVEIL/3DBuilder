@@ -117,6 +117,13 @@ public class MainActivity extends Activity {
         if (v != null) v.setOnClickListener(l);
     }
 
+    /** JSONObject.put melempar JSONException (checked); bungkus di sini. */
+    private static JSONObject args(String key, Object value) {
+        JSONObject o = new JSONObject();
+        try { o.put(key, value); } catch (Exception ignored) {}
+        return o;
+    }
+
     private void showPanel(int index) {
         for (int i = 0; i < panels.length; i++) panels[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
     }
@@ -197,12 +204,12 @@ public class MainActivity extends Activity {
 
     private void cycleView() {
         viewIndex = (viewIndex + 1) % VIEWS.size();
-        tool("set_view", new JSONObject().put("preset", VIEWS.get(viewIndex)));
+        tool("set_view", args("preset", VIEWS.get(viewIndex)));
     }
 
     private void cycleShade() {
         shadeIndex = (shadeIndex + 1) % SHADES.size();
-        tool("set_shading", new JSONObject().put("mode", SHADES.get(shadeIndex)));
+        tool("set_shading", args("mode", SHADES.get(shadeIndex)));
     }
 
     // ---------- Shortcut keyboard ----------
@@ -247,10 +254,10 @@ public class MainActivity extends Activity {
         }
         if (code == KeyEvent.KEYCODE_1 || code == KeyEvent.KEYCODE_2 || code == KeyEvent.KEYCODE_3) {
             String[] modes = {"vertex", "edge", "face"};
-            tool("set_element_mode", new JSONObject().put("mode", modes[code - KeyEvent.KEYCODE_1]));
+            tool("set_element_mode", args("mode", modes[code - KeyEvent.KEYCODE_1]));
             return true;
         }
-        if (code == KeyEvent.KEYCODE_7) { tool("set_view", new JSONObject().put("preset", "top")); return true; }
+        if (code == KeyEvent.KEYCODE_7) { tool("set_view", args("preset", "top")); return true; }
         if (code == KeyEvent.KEYCODE_5) {
             try {
                 tool("set_view", new JSONObject().put("ortho", !Engine.viewState().optBoolean("ortho", false))

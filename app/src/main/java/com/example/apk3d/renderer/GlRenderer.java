@@ -99,8 +99,8 @@ public class GlRenderer implements GLSurfaceView.Renderer {
     // ---------- Inisialisasi ----------
 
     @Override
-    public void onSurfaceCreated(javax.microedition.khronos.egl.EGLConfig config,
-                                 javax.microedition.khronos.opengles.GL10 gl) {
+    public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,
+                                 javax.microedition.khronos.egl.EGLConfig config) {
         GLES30.glClearColor(background[0], background[1], background[2], 1f);
         program = buildProgram(VS, FS);
         aPosition = GLES30.glGetAttribLocation(program, "aPosition");
