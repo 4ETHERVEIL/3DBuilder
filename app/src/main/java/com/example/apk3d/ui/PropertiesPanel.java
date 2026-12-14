@@ -124,7 +124,7 @@ public class PropertiesPanel extends LinearLayout {
         for (EditText e : f) {
             float v = 0f;
             try { v = Float.parseFloat(e.getText().toString()); } catch (Exception ignored) {}
-            a.put((double) v); // put(double) tidak melempar JSONException
+            try { a.put((double) v); } catch (Exception ignored) {}
         }
         return a;
     }
