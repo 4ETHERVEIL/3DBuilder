@@ -122,8 +122,9 @@ public class PropertiesPanel extends LinearLayout {
     private static JSONArray arr(EditText[] f) {
         JSONArray a = new JSONArray();
         for (EditText e : f) {
-            try { a.put(Float.parseFloat(e.getText().toString())); }
-            catch (Exception ex) { a.put(0f); }
+            float v = 0f;
+            try { v = Float.parseFloat(e.getText().toString()); } catch (Exception ignored) {}
+            a.put((double) v); // put(double) tidak melempar JSONException
         }
         return a;
     }
