@@ -15,21 +15,21 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <Button android:id="@+id/btn_mode"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Tab" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_move"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Move" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_rotate"  android:layout_width="wrap_content" android:layout_height="42dp" android:text="Rot" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_scale"   android:layout_width="wrap_content" android:layout_height="42dp" android:text="Scale" android:allCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_mode"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Tab" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_move"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Move" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_rotate"  android:layout_width="wrap_content" android:layout_height="42dp" android:text="Rot" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_scale"   android:layout_width="wrap_content" android:layout_height="42dp" android:text="Scale" android:textAllCaps="false" android:textSize="12sp"/>
             <Button android:id="@+id/btn_axis_x"  android:layout_width="44dp" android:layout_height="42dp" android:text="X" android:textSize="12sp"/>
             <Button android:id="@+id/btn_axis_y"  android:layout_width="44dp" android:layout_height="42dp" android:text="Y" android:textSize="12sp"/>
             <Button android:id="@+id/btn_axis_z"  android:layout_width="44dp" android:layout_height="42dp" android:text="Z" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_view"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="View" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_shade"   android:layout_width="wrap_content" android:layout_height="42dp" android:text="Shade" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_delete"  android:layout_width="wrap_content" android:layout_height="42dp" android:text="Del" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_undo"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Undo" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_redo"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Redo" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_open"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Open" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_save"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Save" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_obj"     android:layout_width="wrap_content" android:layout_height="42dp" android:text="OBJ" android:allCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_view"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="View" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_shade"   android:layout_width="wrap_content" android:layout_height="42dp" android:text="Shade" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_delete"  android:layout_width="wrap_content" android:layout_height="42dp" android:text="Del" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_undo"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Undo" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_redo"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Redo" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_open"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Open" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_save"    android:layout_width="wrap_content" android:layout_height="42dp" android:text="Save" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_obj"     android:layout_width="wrap_content" android:layout_height="42dp" android:text="OBJ" android:textAllCaps="false" android:textSize="12sp"/>
         </LinearLayout>
     </HorizontalScrollView>
 
@@ -49,10 +49,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
-            <Button android:id="@+id/btn_tab_outliner" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Objek" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_tab_props"    android:layout_width="wrap_content" android:layout_height="40dp" android:text="Properti" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_tab_anim"     android:layout_width="wrap_content" android:layout_height="40dp" android:text="Animasi" android:allCaps="false" android:textSize="12sp"/>
-            <Button android:id="@+id/btn_tab_mcp"      android:layout_width="wrap_content" android:layout_height="40dp" android:text="MCP" android:allCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_tab_outliner" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Objek" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_tab_props"    android:layout_width="wrap_content" android:layout_height="40dp" android:text="Properti" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_tab_anim"     android:layout_width="wrap_content" android:layout_height="40dp" android:text="Animasi" android:textAllCaps="false" android:textSize="12sp"/>
+            <Button android:id="@+id/btn_tab_mcp"      android:layout_width="wrap_content" android:layout_height="40dp" android:text="MCP" android:textAllCaps="false" android:textSize="12sp"/>
         </LinearLayout>
     </HorizontalScrollView>
 
