@@ -80,6 +80,28 @@ di-compile di sini (tidak ada Java/SDK Android) — Anda yang memverifikasi saat
 
 ---
 
+## Build otomatis di GitHub (GitHub Actions)
+
+Workflow sudah tersedia di `.github/workflows/build-apk.yml`. Setiap push ke `main`
+atau saat tombol **Run workflow** ditekan, GitHub akan:
+
+1. install JDK 17 + Android SDK 35 + NDK 27,
+2. install Rust target Android + `cargo-ndk`,
+3. build library JNI (`.so`) via `scripts/build-rust.sh`,
+4. build `app-debug.apk` (sudah di-sign dengan debug key),
+5. upload APK sebagai artifact.
+
+Cara ambil APK-nya:
+
+- Buka repo → tab **Actions** → pilih run terakhir → **Artifacts** → `apk3d-debug` → download.
+- Atau lewat CLI: `gh run list`, lalu `gh run download <id> -n apk3d-debug`.
+- Trigger manual: `gh workflow run "Build APK"`.
+
+> APK debug bisa langsung di-install di HP. Untuk release/publish, Anda perlu
+> keystore sendiri dan mengganti langkah Gradle ke `assembleRelease` + signing.
+
+---
+
 ## Cara build (Anda yang lakukan)
 
 ### 1. Rust (library JNI)
