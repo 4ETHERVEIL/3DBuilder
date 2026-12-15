@@ -2,329 +2,101 @@ package com.example.apk3d;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.view.KeyEvent;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.FrameLayout;
+import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
-
-import com.example.apk3d.server.McpHttpServer;
-import com.example.apk3d.ui.McpConsolePanel;
-import com.example.apk3d.ui.OutlinerPanel;
-import com.example.apk3d.ui.PropertiesPanel;
-import com.example.apk3d.ui.TimelinePanel;
-
-import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.util.Arrays;
-import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** Activity utama: toolbar, viewport, panel, shortcut keyboard, MCP server. */
 public class MainActivity extends Activity {
+    private static final int SAVE_MODEL = 42;
+    private static final String SAMPLE = "# Buat bentuk dan lihat pratinjaunya\npart = box(40, 30, 8)\n  | bevel(vertical, 2, segs=3)\n  | cut(cyl(6, 12), at=[(-12,0,0), (12,0,0)])\n  | mat(\"aluminium\", color=(0.45,0.68,0.92), metallic=0.75, roughness=0.28)\nunits(\"mm\")";
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private EditText source;
+    private ImageView preview;
+    private TextView status;
+    private String pendingData;
+    private String pendingExtension = "glb";
 
-    private static final int REQ_SAVE = 101, REQ_OPEN = 102, REQ_OBJ = 103;
-    private static final List<String> VIEWS =
-        Arrays.asList("perspective", "front", "right", "top", "back", "left", "bottom");
-    private static final List<String> SHADES =
-        Arrays.asList("shaded", "solid", "material", "wireframe");
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(15, 22, 32));
+        getWindow().setNavigationBarColor(Color.rgb(15, 22, 32));
+        buildUi();
+        source.setText(SAMPLE);
+        runScript();
+    }
 
-    private EditorSurfaceView viewport;
-    private final LinearLayout[] panels = new LinearLayout[4];
-    private McpHttpServer mcpServer;
-    private final Handler handler = new Handler();
-    private final Runnable animTick = new Runnable() {
-        public void run() {
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.rgb(15,22,32));
+        TextView title = label("SCULTA  /  ANDROID", 18, Color.WHITE); title.setTypeface(null, Typeface.BOLD); title.setPadding(18,18,12,4); root.addView(title);
+        TextView subtitle = label("Parametric 3D modeling · Sculta-Pipe", 12, Color.rgb(155,171,190)); subtitle.setPadding(18,0,12,12); root.addView(subtitle);
+        preview = new ImageView(this); preview.setBackgroundColor(Color.rgb(25,34,47)); preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        TextView codeLabel = label("SCRIPT", 11, Color.rgb(130,156,185)); codeLabel.setPadding(16,12,8,4); root.addView(codeLabel);
+        source = new EditText(this); source.setTextColor(Color.rgb(225,235,246)); source.setHintTextColor(Color.GRAY); source.setTextSize(13); source.setTypeface(Typeface.MONOSPACE); source.setGravity(Gravity.TOP|Gravity.START); source.setPadding(14,12,14,12); source.setBackgroundColor(Color.rgb(25,34,47)); source.setMinLines(7); source.setMaxLines(12); source.setInputType(0x00080001|0x00020000);
+        LinearLayout.LayoutParams editorParams = new LinearLayout.LayoutParams(-1, 0, 0.9f); editorParams.setMargins(12,0,12,8); root.addView(source,editorParams);
+        status = label("Siap", 12, Color.rgb(160,180,202)); status.setPadding(16,4,16,6); root.addView(status);
+        LinearLayout actions = new LinearLayout(this); actions.setPadding(10,4,10,12); actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button example = button("Contoh"); example.setOnClickListener(v -> source.setText(SAMPLE)); actions.addView(example,weight());
+        Button export = button("Ekspor"); export.setOnClickListener(v -> chooseExport()); actions.addView(export,weight());
+        Button run = button("Jalankan ▶"); run.setTextColor(Color.WHITE); run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(44,115,213))); run.setOnClickListener(v -> runScript()); actions.addView(run,weight());
+        root.addView(actions); setContentView(root);
+    }
+    private LinearLayout.LayoutParams weight() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,52,1); p.setMargins(4,0,4,0); return p; }
+    private TextView label(String text,int size,int color) { TextView t=new TextView(this); t.setText(text); t.setTextSize(size); t.setTextColor(color); return t; }
+    private Button button(String text) { Button b=new Button(this); b.setText(text); b.setTextSize(12); return b; }
+
+    private void runScript() {
+        final String code=source.getText().toString(); status.setText("Membangun model…");
+        worker.execute(() -> {
             try {
-                JSONObject v = Engine.viewState();
-                if (v.optBoolean("playing", false)) {
-                    int next = v.optInt("frame", 1) + 1;
-                    int end = Engine.toolJson("get_scene", new JSONObject()).optInt("end_frame", 100);
-                    Engine.toolText("set_frame", new JSONObject().put("frame", next > end ? 0 : next));
-                }
-            } catch (Exception ignored) {}
-            handler.postDelayed(this, 60);
-        }
-    };
-
-    private String transformMode; // translate | rotate | scale | null
-    private Character axisLock;
-    private int viewIndex = 0, shadeIndex = 0;
-    private Spinner primitiveSpinner;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-
-        FrameLayout viewportHolder = findViewById(R.id.viewport_holder);
-        viewport = new EditorSurfaceView(this, this);
-        viewportHolder.addView(viewport);
-
-        FrameLayout panelHolder = findViewById(R.id.panel_holder);
-        panels[0] = new OutlinerPanel(this, this);
-        panels[1] = new PropertiesPanel(this, this);
-        panels[2] = new TimelinePanel(this, this);
-        panels[3] = new McpConsolePanel(this, this);
-        for (LinearLayout p : panels) {
-            p.setVisibility(View.GONE);
-            panelHolder.addView(p);
-        }
-        showPanel(0);
-
-        bind(R.id.btn_mode, v -> toggleEditMode());
-        bind(R.id.btn_move, v -> setTransformMode("translate"));
-        bind(R.id.btn_rotate, v -> setTransformMode("rotate"));
-        bind(R.id.btn_scale, v -> setTransformMode("scale"));
-        bind(R.id.btn_axis_x, v -> toggleAxis('x'));
-        bind(R.id.btn_axis_y, v -> toggleAxis('y'));
-        bind(R.id.btn_axis_z, v -> toggleAxis('z'));
-        bind(R.id.btn_view, v -> cycleView());
-        bind(R.id.btn_shade, v -> cycleShade());
-        bind(R.id.btn_undo, v -> runTool("undo"));
-        bind(R.id.btn_redo, v -> runTool("redo"));
-        bind(R.id.btn_delete, v -> deleteSelected());
-        bind(R.id.btn_save, v -> saveScene());
-        bind(R.id.btn_open, v -> openScene());
-        bind(R.id.btn_obj, v -> exportObj());
-        bind(R.id.btn_tab_outliner, v -> showPanel(0));
-        bind(R.id.btn_tab_props, v -> showPanel(1));
-        bind(R.id.btn_tab_anim, v -> showPanel(2));
-        bind(R.id.btn_tab_mcp, v -> showPanel(3));
-
-        try {
-            JSONObject info = Engine.info();
-            Toast.makeText(this, "APK3D siap — " + info.optInt("tools") + " tool MCP", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "Engine gagal: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-
-        mcpServer = new McpHttpServer(8765);
-        mcpServer.start();
-        handler.post(animTick);
-    }
-
-    private void bind(int id, View.OnClickListener l) {
-        View v = findViewById(id);
-        if (v != null) v.setOnClickListener(l);
-    }
-
-    /** JSONObject.put melempar JSONException (checked); bungkus di sini. */
-    private static JSONObject args(String key, Object value) {
-        JSONObject o = new JSONObject();
-        try { o.put(key, value); } catch (Exception ignored) {}
-        return o;
-    }
-
-    private void showPanel(int index) {
-        for (int i = 0; i < panels.length; i++) panels[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
-    }
-
-    public void refreshAll() {
-        runOnUiThread(() -> {
-            for (LinearLayout p : panels) {
-                if (p instanceof OutlinerPanel) ((OutlinerPanel) p).refresh();
-                else if (p instanceof PropertiesPanel) ((PropertiesPanel) p).refresh();
-                else if (p instanceof TimelinePanel) ((TimelinePanel) p).refresh();
-                else if (p instanceof McpConsolePanel) ((McpConsolePanel) p).refresh();
-            }
+                JSONObject result=Engine.evaluate(code);
+                runOnUiThread(() -> {
+                    if (!result.optBoolean("ok")) { status.setText(result.optString("error","Skrip gagal")); return; }
+                    byte[] png=android.util.Base64.decode(result.optString("preview"),android.util.Base64.DEFAULT);
+                    preview.setImageBitmap(BitmapFactory.decodeByteArray(png,0,png.length));
+                    JSONObject obs=result.optJSONObject("observation");
+                    status.setText(obs == null ? "Model berhasil dibuat" : obs.toString());
+                });
+            } catch (Exception e) { runOnUiThread(() -> status.setText("Error: "+e.getMessage())); }
         });
     }
-
-    private void runTool(String name) {
-        try { Engine.toolText(name, new JSONObject()); refreshAll(); }
-        catch (Exception e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show(); }
+    private void chooseExport() {
+        final String[] formats={"GLB (untuk 3D/viewer)","STL (untuk 3D print)","OBJ","3MF","STEP (CAD)"};
+        final String[] exts={"glb","stl","obj","3mf","step"};
+        new android.app.AlertDialog.Builder(this).setTitle("Ekspor model").setItems(formats,(d,which)->prepareExport(exts[which])).show();
     }
-
-    private void tool(String name, JSONObject args) {
-        try { Engine.toolText(name, args); refreshAll(); }
-        catch (Exception e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show(); }
-    }
-
-    private void toggleEditMode() {
-        try {
-            JSONObject v = Engine.viewState();
-            boolean edit = "edit".equals(v.optString("mode"));
-            Engine.toolText("set_edit_mode", new JSONObject().put("enabled", !edit));
-            transformMode = null; axisLock = null;
-            refreshAll();
-        } catch (Exception e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show(); }
-    }
-
-    private void setTransformMode(String mode) {
-        transformMode = mode;
-        Toast.makeText(this, "Mode: " + mode + " — geser jari / tombol X,Y,Z, Enter=OK, Esc=batal",
-            Toast.LENGTH_SHORT).show();
-    }
-
-    private void toggleAxis(char a) {
-        axisLock = (axisLock != null && axisLock == a) ? null : a;
-        Toast.makeText(this, axisLock == null ? "Axis: bebas" : "Axis: " + Character.toUpperCase(a),
-            Toast.LENGTH_SHORT).show();
-    }
-
-    public boolean isTransformMode() { return transformMode != null; }
-
-    public void applyTransformDrag(float dx, float dy) {
-        if (transformMode == null) return;
-        float k = "translate".equals(transformMode) ? 0.01f
-                : "rotate".equals(transformMode) ? 0.4f : 0.004f;
-        try {
-            JSONArray delta = new JSONArray();
-            delta.put(dx * k);
-            delta.put(-dy * k);
-            delta.put(0f);
-            JSONObject args = new JSONObject()
-                .put("mode", transformMode)
-                .put("delta", delta);
-            if (axisLock != null) args.put("axis", String.valueOf(axisLock));
-            Engine.toolText("transform_selection", args);
-        } catch (Exception ignored) {}
-    }
-
-    private void deleteSelected() {
-        try {
-            JSONObject v = Engine.viewState();
-            if ("edit".equals(v.optString("mode"))) runTool("delete_geometry");
-            else {
-                JSONObject s = Engine.scene();
-                int id = s.optInt("selected", -1);
-                if (id >= 0) tool("delete_object", new JSONObject().put("target", String.valueOf(id)));
-            }
-        } catch (Exception e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show(); }
-    }
-
-    private void cycleView() {
-        viewIndex = (viewIndex + 1) % VIEWS.size();
-        tool("set_view", args("preset", VIEWS.get(viewIndex)));
-    }
-
-    private void cycleShade() {
-        shadeIndex = (shadeIndex + 1) % SHADES.size();
-        tool("set_shading", args("mode", SHADES.get(shadeIndex)));
-    }
-
-    // ---------- Shortcut keyboard ----------
-
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
-        int code = e.getKeyCode();
-        boolean ctrl = e.isCtrlPressed(), shift = e.isShiftPressed(), alt = e.isAltPressed();
-
-        if (ctrl && code == KeyEvent.KEYCODE_Z) { runTool(shift ? "redo" : "undo"); return true; }
-        if (code == KeyEvent.KEYCODE_TAB) { toggleEditMode(); return true; }
-        if (code == KeyEvent.KEYCODE_G) { setTransformMode("translate"); return true; }
-        if (code == KeyEvent.KEYCODE_R) { setTransformMode("rotate"); return true; }
-        if (code == KeyEvent.KEYCODE_S) { setTransformMode("scale"); return true; }
-        if (code == KeyEvent.KEYCODE_X) {
-            if (transformMode != null) toggleAxis('x'); else deleteSelected();
-            return true;
-        }
-        if (code == KeyEvent.KEYCODE_Y) { if (transformMode != null) toggleAxis('y'); return true; }
-        if (code == KeyEvent.KEYCODE_Z && !ctrl) { if (transformMode != null) toggleAxis('z'); return true; }
-        if (code == KeyEvent.KEYCODE_E) { runTool("extrude_faces"); return true; }
-        if (code == KeyEvent.KEYCODE_I) { runTool("inset_faces"); return true; }
-        if (code == KeyEvent.KEYCODE_A) { runTool(alt ? "clear_selection" : "select_all_geometry"); return true; }
-        if (code == KeyEvent.KEYCODE_DEL) { deleteSelected(); return true; }
-        if (code == KeyEvent.KEYCODE_ENTER) {
-            transformMode = null; axisLock = null;
-            Toast.makeText(this, "Transform diterapkan", Toast.LENGTH_SHORT).show();
-            return true;
-        }
-        if (code == KeyEvent.KEYCODE_ESCAPE) {
-            if (transformMode != null) runTool("undo");
-            transformMode = null; axisLock = null;
-            return true;
-        }
-        if (code == KeyEvent.KEYCODE_SPACE) {
+    private void prepareExport(String ext) {
+        status.setText("Menyiapkan ."+ext+"…");
+        worker.execute(() -> {
             try {
-                boolean p = !Engine.viewState().optBoolean("playing", false);
-                tool("play_animation", new JSONObject().put("playing", p));
-            } catch (Exception ignored) {}
-            return true;
+                JSONObject result=Engine.export(ext);
+                if (!result.optBoolean("ok")) throw new IllegalStateException(result.optString("error"));
+                pendingData=result.getString("data"); pendingExtension=ext;
+                runOnUiThread(() -> { Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.setType(mime(ext)); i.putExtra(Intent.EXTRA_TITLE,"sculta-model."+ext); startActivityForResult(i,SAVE_MODEL); });
+            } catch(Exception e) { runOnUiThread(()->status.setText("Ekspor gagal: "+e.getMessage())); }
+        });
+    }
+    private String mime(String ext) { if(ext.equals("glb"))return "model/gltf-binary"; if(ext.equals("stl"))return "model/stl"; if(ext.equals("obj"))return "text/plain"; if(ext.equals("3mf"))return "application/vnd.ms-3mfdocument"; return "application/step"; }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request==SAVE_MODEL && result==RESULT_OK && data!=null && pendingData!=null) {
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData())) { out.write(android.util.Base64.decode(pendingData,android.util.Base64.DEFAULT)); status.setText("Tersimpan sebagai ."+pendingExtension); }
+            catch(Exception e) { status.setText("Gagal menyimpan: "+e.getMessage()); }
         }
-        if (code == KeyEvent.KEYCODE_1 || code == KeyEvent.KEYCODE_2 || code == KeyEvent.KEYCODE_3) {
-            String[] modes = {"vertex", "edge", "face"};
-            tool("set_element_mode", args("mode", modes[code - KeyEvent.KEYCODE_1]));
-            return true;
-        }
-        if (code == KeyEvent.KEYCODE_7) { tool("set_view", args("preset", "top")); return true; }
-        if (code == KeyEvent.KEYCODE_5) {
-            try {
-                tool("set_view", new JSONObject().put("ortho", !Engine.viewState().optBoolean("ortho", false))
-                    .put("preset", Engine.viewState().optString("view", "perspective")));
-            } catch (Exception ignored) {}
-            return true;
-        }
-        return super.dispatchKeyEvent(e);
-    }
-
-    // ---------- File ----------
-
-    private void saveScene() {
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        i.setType("application/json");
-        i.putExtra(Intent.EXTRA_TITLE, "scene.apk3d.json");
-        startActivityForResult(i, REQ_SAVE);
-    }
-
-    private void exportObj() {
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_TITLE, "scene.obj");
-        startActivityForResult(i, REQ_OBJ);
-    }
-
-    private void openScene() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.setType("*/*");
-        startActivityForResult(i, REQ_OPEN);
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (res != Activity.RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        try {
-            if (req == REQ_SAVE) write(uri, Engine.nativeSceneFull());
-            else if (req == REQ_OBJ) {
-                String obj = Engine.toolText("export_obj", new JSONObject());
-                write(uri, obj);
-            } else if (req == REQ_OPEN) {
-                StringBuilder sb = new StringBuilder();
-                BufferedReader br = new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri)));
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line).append('\n');
-                br.close();
-                tool("load_scene", new JSONObject().put("json", sb.toString()));
-            }
-            Toast.makeText(this, "Selesai", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "Gagal: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void write(Uri uri, String text) throws Exception {
-        OutputStream os = getContentResolver().openOutputStream(uri);
-        if (os == null) throw new Exception("Tidak bisa menulis file");
-        os.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        os.close();
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (mcpServer != null) mcpServer.stop();
-        handler.removeCallbacks(animTick);
-        super.onDestroy();
     }
 }

@@ -1,19 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/sculta-core", "crates/sculta-lang"]
+
 [package]
-name = "apk3d-engine"
+name = "sculta-android"
 version = "0.1.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
 
 [lib]
-name = "apk3d_engine"
+name = "sculta_android"
 crate-type = ["cdylib"]
 
 [dependencies]
 jni = "0.21"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sculta-core = { path = "crates/sculta-core" }
+sculta-lang = { path = "crates/sculta-lang" }
 
 [profile.release]
 opt-level = "z"
 lto = true
-strip = true
-# Jangan pakai panic = "abort": panic di library JNI akan meng-crash proses aplikasi.
+codegen-units = 1
+strip = "symbols"
